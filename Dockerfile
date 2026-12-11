@@ -1,22 +1,22 @@
-# Build stage
-FROM node:18-alpine AS build-stage
+FROM python:3.10-slim
 
 WORKDIR /app
 
-COPY package*.json ./
+# Install build dependencies for compiled packages like scikit-surprise
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    gcc \
+    g++ \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
 
-RUN npm install
+COPY requirements.txt .
+
+# Install dependencies
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN npm run build
+EXPOSE 8000
 
-# Production stage
-FROM nginx:stable-alpine AS production-stage
-
-COPY --from=build-stage /app/dist /usr/share/nginx/html
-
-# Expose port 80
-EXPOSE 80
-
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
